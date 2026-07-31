@@ -1,0 +1,469 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum TipoColheita {
+  SOJA
+  MILHO
+  TRIGO
+  AVEIA
+  FEIJAO
+  OUTRA
+}
+
+enum FormaPagamentoCliente {
+  DINHEIRO
+  GRAO
+  DINHEIRO_E_GRAO
+}
+
+enum SituacaoRecebimentoServico {
+  PENDENTE
+  PARCIAL
+  RECEBIDO
+  VENCIDO
+  CANCELADO
+}
+
+enum NfseStatus {
+  NAO_EMITIDA
+  PENDENTE
+  EMITIDA
+  ERRO
+}
+
+enum FormaPagamentoDespesa {
+  A_VISTA
+  A_PRAZO
+  PARCELADO
+  PIX
+  DINHEIRO
+  BOLETO
+  CARTAO
+  TRANSFERENCIA
+  OUTRA
+}
+
+enum SituacaoDespesa {
+  PAGA
+  PENDENTE
+  PARCIALMENTE_PAGA
+  VENCIDA
+}
+
+enum CategoriaDespesa {
+  OLEO_DIESEL
+  PECAS
+  SERVICOS_TERCEIROS
+  MANUTENCAO
+  REVISAO
+  MAO_DE_OBRA
+  SALARIOS
+  ALIMENTACAO
+  HOSPEDAGEM
+  TRANSPORTE_PRANCHA
+  IMPOSTOS
+  CONTABILIDADE
+  OUTRAS
+}
+
+enum TipoCulturaServicoDespesa {
+  SOJA
+  MILHO
+  TRIGO
+  FEIJAO
+  REVISAO
+  MANUTENCAO
+  DESPESA_GERAL
+  OUTRA
+}
+
+enum FormaRecebimento {
+  DINHEIRO
+  GRAO
+  MISTO
+}
+
+enum SituacaoRecebimentoFinanceiro {
+  RECEBIDO_INTEGRAL
+  PARCIAL
+  PENDENTE
+  VENCIDO
+  CANCELADO
+}
+
+enum UnidadeMedidaGrao {
+  SACA
+  KG
+  TONELADA
+}
+
+enum TipoMovimentoEstoque {
+  ENTRADA
+  SAIDA
+}
+
+enum ReferenciaMovimentoEstoque {
+  RECEBIMENTO
+  VENDA
+  AJUSTE
+}
+
+enum EntidadeDocumento {
+  DESPESA
+  RECEBIMENTO
+  MANUTENCAO
+  SERVICO
+}
+
+enum TipoDocumento {
+  NOTA_FISCAL
+  RECIBO
+  COMPROVANTE_PIX
+  BOLETO
+  CONTRATO
+  OUTRO
+}
+
+// ---------------------------------------------------------------------------
+// Usuários
+// ---------------------------------------------------------------------------
+
+model User {
+  id           Int      @id @default(autoincrement())
+  nome         String
+  email        String   @unique
+  passwordHash String
+  ativo        Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  clientesCriados         Cliente[]             @relation("ClienteCreatedBy")
+  clientesAtualizados     Cliente[]             @relation("ClienteUpdatedBy")
+  safrasCriadas           Safra[]               @relation("SafraCreatedBy")
+  safrasAtualizadas       Safra[]               @relation("SafraUpdatedBy")
+  locaisCriados           LocalArmazenagem[]    @relation("LocalCreatedBy")
+  locaisAtualizados       LocalArmazenagem[]    @relation("LocalUpdatedBy")
+  servicosCriados         Servico[]             @relation("ServicoCreatedBy")
+  servicosAtualizados     Servico[]             @relation("ServicoUpdatedBy")
+  despesasCriadas         Despesa[]             @relation("DespesaCreatedBy")
+  despesasAtualizadas     Despesa[]             @relation("DespesaUpdatedBy")
+  recebimentosCriados     Recebimento[]         @relation("RecebimentoCreatedBy")
+  recebimentosAtualizados Recebimento[]         @relation("RecebimentoUpdatedBy")
+  vendasGraoCriadas       VendaGrao[]           @relation("VendaGraoCreatedBy")
+  vendasGraoAtualizadas   VendaGrao[]           @relation("VendaGraoUpdatedBy")
+  manutencoesCriadas      Manutencao[]          @relation("ManutencaoCreatedBy")
+  manutencoesAtualizadas  Manutencao[]          @relation("ManutencaoUpdatedBy")
+  documentosCriados       Documento[]           @relation("DocumentoCreatedBy")
+  movimentacoesCriadas    MovimentacaoEstoque[] @relation("MovimentacaoCreatedBy")
+}
+
+// ---------------------------------------------------------------------------
+// Clientes
+// ---------------------------------------------------------------------------
+
+model Cliente {
+  id                        Int                    @id @default(autoincrement())
+  nome                      String
+  cpfCnpj                   String?
+  enderecoCompleto          String?
+  cidade                    String?
+  estado                    String?
+  contato                   String?
+  inscricaoEstadualCadPro   String?
+  propriedadeLocalidade     String?
+  observacoes               String?
+  valorCombinadoPorAlqueire Decimal?               @db.Decimal(12, 2)
+  formaPagamentoCombinada   FormaPagamentoCliente?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("ClienteCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("ClienteUpdatedBy", fields: [updatedById], references: [id])
+
+  servicos     Servico[]
+  recebimentos Recebimento[]
+
+  @@index([deletedAt])
+  @@index([nome])
+}
+
+// ---------------------------------------------------------------------------
+// Safras
+// ---------------------------------------------------------------------------
+
+model Safra {
+  id          Int       @id @default(autoincrement())
+  nome        String
+  dataInicio  DateTime
+  dataFim     DateTime?
+  observacoes String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("SafraCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("SafraUpdatedBy", fields: [updatedById], references: [id])
+
+  servicos     Servico[]
+  despesas     Despesa[]
+  recebimentos Recebimento[]
+  vendasGrao   VendaGrao[]
+
+  @@index([deletedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Estoque de grãos
+// ---------------------------------------------------------------------------
+
+model LocalArmazenagem {
+  id               Int     @id @default(autoincrement())
+  nome             String
+  enderecoOpcional String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("LocalCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("LocalUpdatedBy", fields: [updatedById], references: [id])
+
+  movimentacoes MovimentacaoEstoque[]
+  recebimentos  Recebimento[]
+  vendasGrao    VendaGrao[]
+
+  @@index([deletedAt])
+}
+
+model MovimentacaoEstoque {
+  id             Int                        @id @default(autoincrement())
+  localId        Int
+  local          LocalArmazenagem           @relation(fields: [localId], references: [id])
+  tipoGrao       TipoColheita
+  quantidade     Decimal                    @db.Decimal(12, 3)
+  tipoMovimento  TipoMovimentoEstoque
+  referenciaTipo ReferenciaMovimentoEstoque
+  referenciaId   Int?
+  data           DateTime
+
+  createdAt   DateTime @default(now())
+  createdById Int?
+  createdBy   User?    @relation("MovimentacaoCreatedBy", fields: [createdById], references: [id])
+
+  @@index([localId, tipoGrao])
+}
+
+model VendaGrao {
+  id              Int               @id @default(autoincrement())
+  data            DateTime
+  localId         Int
+  local           LocalArmazenagem  @relation(fields: [localId], references: [id])
+  tipoGrao        TipoColheita
+  quantidade      Decimal           @db.Decimal(12, 3)
+  unidadeMedida   UnidadeMedidaGrao
+  valorPorUnidade Decimal           @db.Decimal(12, 2)
+  valorTotal      Decimal           @db.Decimal(12, 2)
+  observacoes     String?
+  safraId         Int?
+  safra           Safra?            @relation(fields: [safraId], references: [id])
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("VendaGraoCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("VendaGraoUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([deletedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Serviços de colheita
+// ---------------------------------------------------------------------------
+
+model Servico {
+  id                      Int                        @id @default(autoincrement())
+  clienteId               Int
+  cliente                 Cliente                    @relation(fields: [clienteId], references: [id])
+  safraId                 Int?
+  safra                   Safra?                     @relation(fields: [safraId], references: [id])
+  propriedadeLocal        String?
+  cidadeComunidade        String?
+  tipoColheita            TipoColheita
+  dataInicio              DateTime
+  dataTermino             DateTime?
+  alqueiresColhidos       Decimal                    @db.Decimal(12, 2)
+  valorPorAlqueire        Decimal                    @db.Decimal(12, 2)
+  valorTotal              Decimal                    @db.Decimal(12, 2)
+  formaPagamentoCombinada FormaPagamentoCliente?
+  dataPrevistaRecebimento DateTime?
+  situacaoRecebimento     SituacaoRecebimentoServico @default(PENDENTE)
+  observacoes             String?
+  nfseStatus              NfseStatus                 @default(NAO_EMITIDA)
+  nfseReferencia          String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("ServicoCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("ServicoUpdatedBy", fields: [updatedById], references: [id])
+
+  recebimentos Recebimento[]
+
+  @@index([deletedAt])
+  @@index([clienteId])
+  @@index([safraId])
+}
+
+// ---------------------------------------------------------------------------
+// Despesas
+// ---------------------------------------------------------------------------
+
+model Despesa {
+  id                 Int                       @id @default(autoincrement())
+  dataCompra         DateTime
+  dataPagamento      DateTime?
+  descricao          String
+  fornecedor         String?
+  notaFiscal         String?
+  valorTotal         Decimal                   @db.Decimal(12, 2)
+  formaPagamento     FormaPagamentoDespesa
+  situacao           SituacaoDespesa           @default(PENDENTE)
+  categoria          CategoriaDespesa
+  tipoCulturaServico TipoCulturaServicoDespesa @default(DESPESA_GERAL)
+  observacoes        String?
+  safraId            Int?
+  safra              Safra?                    @relation(fields: [safraId], references: [id])
+
+  // Preenchido quando formaPagamento = A_PRAZO ou PARCELADO
+  vencimento         DateTime?
+  quantidadeParcelas Int?
+  valorParcela       Decimal?  @db.Decimal(12, 2)
+  parcelasPagas      Int       @default(0)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("DespesaCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("DespesaUpdatedBy", fields: [updatedById], references: [id])
+
+  manutencao Manutencao?
+
+  @@index([deletedAt])
+  @@index([safraId])
+  @@index([categoria])
+}
+
+// ---------------------------------------------------------------------------
+// Recebimentos
+// ---------------------------------------------------------------------------
+
+model Recebimento {
+  id                   Int                           @id @default(autoincrement())
+  data                 DateTime
+  clienteId            Int
+  cliente              Cliente                       @relation(fields: [clienteId], references: [id])
+  servicoId            Int?
+  servico              Servico?                      @relation(fields: [servicoId], references: [id])
+  safraId              Int?
+  safra                Safra?                        @relation(fields: [safraId], references: [id])
+  alqueiresColhidos    Decimal?                      @db.Decimal(12, 2)
+  valorTotalServico    Decimal                       @db.Decimal(12, 2)
+  valorRecebido        Decimal                       @db.Decimal(12, 2)
+  formaRecebimento     FormaRecebimento
+  contaBancariaDestino String?
+  situacao             SituacaoRecebimentoFinanceiro @default(PENDENTE)
+  observacoes          String?
+
+  // Preenchido quando formaRecebimento = GRAO ou MISTO
+  culturaGrao         TipoColheita?
+  quantidadeGrao      Decimal?           @db.Decimal(12, 3)
+  unidadeMedidaGrao   UnidadeMedidaGrao?
+  localId             Int?
+  local               LocalArmazenagem?  @relation(fields: [localId], references: [id])
+  dataRecebimentoGrao DateTime?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("RecebimentoCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("RecebimentoUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([deletedAt])
+  @@index([clienteId])
+  @@index([safraId])
+}
+
+// ---------------------------------------------------------------------------
+// Manutenção da colhedeira
+// ---------------------------------------------------------------------------
+
+model Manutencao {
+  id             Int      @id @default(autoincrement())
+  data           DateTime
+  tipoManutencao String
+  pecaServico    String
+  fornecedor     String?
+  notaFiscal     String?
+  valor          Decimal  @db.Decimal(12, 2)
+  observacoes    String?
+
+  despesaId Int     @unique
+  despesa   Despesa @relation(fields: [despesaId], references: [id])
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById Int?
+  updatedById Int?
+  createdBy   User?     @relation("ManutencaoCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?     @relation("ManutencaoUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([deletedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Documentos
+// ---------------------------------------------------------------------------
+
+model Documento {
+  id             Int               @id @default(autoincrement())
+  entidadeTipo   EntidadeDocumento
+  entidadeId     Int
+  tipoDocumento  TipoDocumento
+  nomeArquivo    String
+  caminhoArquivo String
+  mimeType       String?
+  tamanho        Int?
+
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+  createdById Int?
+  createdBy   User?     @relation("DocumentoCreatedBy", fields: [createdById], references: [id])
+
+  @@index([entidadeTipo, entidadeId])
+  @@index([deletedAt])
+}
