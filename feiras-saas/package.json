@@ -1,0 +1,24 @@
+{
+  "name": "feiras-saas",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Plataforma SaaS de gestão de feiras e eventos — API, Admin, Dashboard do Organizador, Portal do Expositor e App do Visitante.",
+  "workspaces": [
+    "apps/api",
+    "apps/admin-panel",
+    "apps/organizer-dashboard",
+    "apps/exhibitor-portal"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace apps/api",
+    "dev:admin": "npm run dev --workspace apps/admin-panel",
+    "dev:organizer": "npm run dev --workspace apps/organizer-dashboard",
+    "dev:exhibitor": "npm run dev --workspace apps/exhibitor-portal",
+    "dev:visitor-app": "npm --prefix apps/visitor-app run start",
+    "prisma:generate": "npm run prisma:generate --workspace apps/api",
+    "prisma:migrate": "npm run prisma:migrate --workspace apps/api",
+    "prisma:seed": "npm run prisma:seed --workspace apps/api",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
+  }
+}

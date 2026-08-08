@@ -1,0 +1,883 @@
+// Schema custom da Plataforma de Feiras.
+// O core de evento/ingresso/checkout vive no Hi.Events (banco separado,
+// acessado só via API/Webhook — ver docs/01-arquitetura.md). Este schema
+// modela tudo que o Hi.Events não modela: pavilhões, estandes, expositores,
+// leads, CRM, gamificação, marketplace etc. Leitura humana equivalente em
+// docs/03-banco-de-dados.md.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgcrypto, vector]
+}
+
+// ---------------------------------------------------------------------------
+// Identidade / Tenant
+// ---------------------------------------------------------------------------
+
+enum Role {
+  admin
+  organizer
+  exhibitor
+  exhibitor_staff
+  visitor
+  speaker
+  sponsor
+}
+
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  logoUrl     String?
+  primaryColor String?
+  customDomain String?
+  plan        String   @default("trial")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members UserProfile[]
+  events  Event[]
+
+  @@map("organizations")
+}
+
+model UserProfile {
+  id             String   @id @default(uuid())
+  supabaseUserId String   @unique
+  email          String
+  fullName       String?
+  role           Role
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  identityLink        IdentityLink?
+  exhibitorStaff       ExhibitorStaff[]
+  leadsCaptured         Lead[]
+  favorites             Favorite[]
+  sessionRegistrations SessionRegistration[]
+  pointsLedger          PointsLedger[]
+  userAchievements      UserAchievement[]
+  rewardRedemptions     RewardRedemption[]
+  surveyResponses       SurveyResponse[]
+  reviews               Review[]
+  connectionsSent       Connection[] @relation("ConnectionRequester")
+  connectionsReceived   Connection[] @relation("ConnectionReceiver")
+  messages              Message[]
+  auditLogs             AuditLog[]
+
+  @@index([organizationId])
+  @@map("user_profiles")
+}
+
+// Ponte de identidade com o Hi.Events (que tem sua própria base de usuários
+// para quem só compra ingresso e nunca faz login na nossa plataforma).
+model IdentityLink {
+  id                 String   @id @default(uuid())
+  userProfileId      String   @unique
+  userProfile        UserProfile @relation(fields: [userProfileId], references: [id])
+  hiEventsAttendeeId String?  @unique
+  hiEventsOrganizerId String? @unique
+  createdAt          DateTime @default(now())
+
+  @@map("identity_links")
+}
+
+// ---------------------------------------------------------------------------
+// Feira / Evento — estrutura física e catálogo
+// ---------------------------------------------------------------------------
+
+model Event {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  hiEventsEventId String  @unique
+  name           String
+  slug           String   @unique
+  startsAt       DateTime
+  endsAt         DateTime
+  timezone       String   @default("America/Sao_Paulo")
+  status         String   @default("draft") // draft | published | archived
+  defaultLocale  String   @default("pt-BR")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  pavilions            Pavilion[]
+  exhibitors           Exhibitor[]
+  sessions             Session[]
+  speakers             Speaker[]
+  sponsors             Sponsor[]
+  sponsorTiers         SponsorTier[]
+  partners             Partner[]
+  servicePoints        ServicePoint[]
+  faqs                 Faq[]
+  documents            Document[]
+  banners              Banner[]
+  mapLayers            MapLayer[]
+  stands               Stand[]
+  categories           Category[]
+  pointRules           PointRule[]
+  achievements         Achievement[]
+  rewards              Reward[]
+  surveys              Survey[]
+  notificationCampaigns NotificationCampaign[]
+  audienceSegments      AudienceSegment[]
+  analyticsEvents        AnalyticsEvent[]
+
+  @@index([organizationId])
+  @@map("events")
+}
+
+model MapLayer {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  kind      String   // mapbox_style_url | geojson
+  data      Json
+  createdAt DateTime @default(now())
+
+  pavilions Pavilion[]
+
+  @@map("map_layers")
+}
+
+model Pavilion {
+  id         String   @id @default(uuid())
+  eventId    String
+  event      Event    @relation(fields: [eventId], references: [id])
+  mapLayerId String?
+  mapLayer   MapLayer? @relation(fields: [mapLayerId], references: [id])
+  name       String
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deletedAt  DateTime?
+
+  venues Venue[]
+  stands Stand[]
+
+  @@index([eventId])
+  @@map("pavilions")
+}
+
+model Venue {
+  id         String   @id @default(uuid())
+  pavilionId String?
+  pavilion   Pavilion? @relation(fields: [pavilionId], references: [id])
+  name       String
+  capacity   Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deletedAt  DateTime?
+
+  sessions Session[]
+
+  @@map("venues")
+}
+
+model Stand {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id])
+  pavilionId  String
+  pavilion    Pavilion @relation(fields: [pavilionId], references: [id])
+  exhibitorId String?  @unique
+  exhibitor   Exhibitor? @relation(fields: [exhibitorId], references: [id])
+  code        String
+  areaSqm     Float?
+  mapPosition Json? // GeoJSON point/polygon
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  leads Lead[]
+
+  @@unique([eventId, code])
+  @@index([pavilionId])
+  @@map("stands")
+}
+
+enum CategoryType {
+  product
+  exhibitor
+  session
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id])
+  parentId  String?
+  parent    Category? @relation("CategoryTree", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryTree")
+  type      CategoryType
+  name      String
+  createdAt DateTime @default(now())
+
+  exhibitors ExhibitorCategory[]
+  products   Product[]
+  sessions   SessionCategory[]
+
+  @@map("categories")
+}
+
+model Exhibitor {
+  id           String   @id @default(uuid())
+  eventId      String
+  event        Event    @relation(fields: [eventId], references: [id])
+  legalName    String
+  tradeName    String
+  taxId        String? // CNPJ
+  description  String?
+  logoUrl      String?
+  embedding    Unsupported("vector(1536)")?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  stand       Stand?
+  staff       ExhibitorStaff[]
+  products    Product[]
+  promotions  Promotion[]
+  leads       Lead[]
+  pipelineStages CrmPipelineStage[]
+  followUpAutomations FollowUpAutomation[]
+  marketplaceListings MarketplaceListing[]
+  categories  ExhibitorCategory[]
+  media       MediaAsset[] @relation("ExhibitorMedia")
+
+  @@index([eventId])
+  @@map("exhibitors")
+}
+
+model ExhibitorCategory {
+  exhibitorId String
+  exhibitor   Exhibitor @relation(fields: [exhibitorId], references: [id])
+  categoryId  String
+  category    Category  @relation(fields: [categoryId], references: [id])
+
+  @@id([exhibitorId, categoryId])
+  @@map("exhibitor_categories")
+}
+
+model ExhibitorStaff {
+  id            String   @id @default(uuid())
+  exhibitorId   String
+  exhibitor     Exhibitor @relation(fields: [exhibitorId], references: [id])
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  staffRole     String   @default("staff") // owner | manager | staff
+  createdAt     DateTime @default(now())
+
+  crmActivities CrmActivity[]
+
+  @@unique([exhibitorId, userProfileId])
+  @@map("exhibitor_staff")
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  exhibitorId String
+  exhibitor   Exhibitor @relation(fields: [exhibitorId], references: [id])
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  name        String
+  description String?
+  price       Decimal? @db.Decimal(12, 2)
+  embedding   Unsupported("vector(1536)")?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  media MediaAsset[] @relation("ProductMedia")
+
+  @@index([exhibitorId])
+  @@map("products")
+}
+
+model Promotion {
+  id          String   @id @default(uuid())
+  exhibitorId String
+  exhibitor   Exhibitor @relation(fields: [exhibitorId], references: [id])
+  title       String
+  description String?
+  validFrom   DateTime?
+  validUntil  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@map("promotions")
+}
+
+enum MediaType {
+  image
+  video
+  pdf
+  catalog
+}
+
+model MediaAsset {
+  id          String   @id @default(uuid())
+  type        MediaType
+  storagePath String
+  exhibitorId String?
+  exhibitor   Exhibitor? @relation("ExhibitorMedia", fields: [exhibitorId], references: [id])
+  productId   String?
+  product     Product?   @relation("ProductMedia", fields: [productId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@map("media_assets")
+}
+
+model SponsorTier {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  name      String
+  benefits  String?
+  price     Decimal? @db.Decimal(12, 2)
+
+  sponsors Sponsor[]
+
+  @@map("sponsor_tiers")
+}
+
+model Sponsor {
+  id            String   @id @default(uuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id])
+  sponsorTierId String?
+  sponsorTier   SponsorTier? @relation(fields: [sponsorTierId], references: [id])
+  name          String
+  logoUrl       String?
+  createdAt     DateTime @default(now())
+
+  sponsorships Sponsorship[]
+
+  @@map("sponsors")
+}
+
+model Sponsorship {
+  id        String   @id @default(uuid())
+  sponsorId String
+  sponsor   Sponsor  @relation(fields: [sponsorId], references: [id])
+  amount    Decimal  @db.Decimal(12, 2)
+  status    String   @default("pending") // pending | paid | cancelled
+  createdAt DateTime @default(now())
+
+  @@map("sponsorships")
+}
+
+model Partner {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  name      String
+  type      String?
+  link      String?
+  createdAt DateTime @default(now())
+
+  @@map("partners")
+}
+
+enum ServicePointType {
+  restaurant
+  parking
+  hotel
+  transport
+  restroom
+  first_aid
+  security
+}
+
+model ServicePoint {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id])
+  type        ServicePointType
+  name        String
+  mapPosition Json?
+  openingHours String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  @@index([eventId, type])
+  @@map("service_points")
+}
+
+model Faq {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  question  String
+  answer    String
+  order     Int      @default(0)
+
+  @@map("faqs")
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id])
+  title       String
+  storagePath String
+  isPublic    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@map("documents")
+}
+
+model Banner {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  imageUrl  String
+  link      String?
+  position  String   @default("home")
+  priority  Int      @default(0)
+  startsAt  DateTime?
+  endsAt    DateTime?
+
+  @@map("banners")
+}
+
+// ---------------------------------------------------------------------------
+// Programação
+// ---------------------------------------------------------------------------
+
+enum SessionType {
+  talk
+  workshop
+}
+
+model Session {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id])
+  venueId     String?
+  venue       Venue?   @relation(fields: [venueId], references: [id])
+  type        SessionType
+  title       String
+  description String?
+  startsAt    DateTime
+  endsAt      DateTime
+  capacity    Int?
+  embedding   Unsupported("vector(1536)")?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  speakers      SessionSpeaker[]
+  categories    SessionCategory[]
+  registrations SessionRegistration[]
+
+  @@index([eventId, startsAt])
+  @@map("sessions")
+}
+
+model SessionCategory {
+  sessionId  String
+  session    Session  @relation(fields: [sessionId], references: [id])
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  @@id([sessionId, categoryId])
+  @@map("session_categories")
+}
+
+model Speaker {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  name      String
+  bio       String?
+  photoUrl  String?
+  company   String?
+
+  sessions SessionSpeaker[]
+
+  @@map("speakers")
+}
+
+model SessionSpeaker {
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id])
+  speakerId String
+  speaker   Speaker @relation(fields: [speakerId], references: [id])
+
+  @@id([sessionId, speakerId])
+  @@map("session_speakers")
+}
+
+model SessionRegistration {
+  id            String   @id @default(uuid())
+  sessionId     String
+  session       Session  @relation(fields: [sessionId], references: [id])
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  status        String   @default("registered") // registered | attended | no_show
+  createdAt     DateTime @default(now())
+
+  @@unique([sessionId, userProfileId])
+  @@map("session_registrations")
+}
+
+// ---------------------------------------------------------------------------
+// Leads / CRM
+// ---------------------------------------------------------------------------
+
+enum LeadSource {
+  qr_scan
+  manual
+  chat
+}
+
+model Lead {
+  id                 String   @id @default(uuid())
+  exhibitorId        String
+  exhibitor          Exhibitor @relation(fields: [exhibitorId], references: [id])
+  standId            String?
+  stand              Stand?   @relation(fields: [standId], references: [id])
+  userProfileId      String
+  userProfile        UserProfile @relation(fields: [userProfileId], references: [id])
+  source             LeadSource @default(qr_scan)
+  qualificationScore Float?
+  pipelineStageId    String?
+  pipelineStage      CrmPipelineStage? @relation(fields: [pipelineStageId], references: [id])
+  capturedAt         DateTime @default(now())
+
+  activities         CrmActivity[]
+  marketplaceDeals   MarketplaceDeal[]
+
+  @@index([exhibitorId])
+  @@index([standId])
+  @@map("leads")
+}
+
+model CrmPipelineStage {
+  id          String   @id @default(uuid())
+  exhibitorId String
+  exhibitor   Exhibitor @relation(fields: [exhibitorId], references: [id])
+  name        String
+  order       Int      @default(0)
+
+  leads Lead[]
+
+  @@map("crm_pipeline_stages")
+}
+
+enum CrmActivityType {
+  note
+  call
+  email
+  whatsapp
+  meeting
+}
+
+model CrmActivity {
+  id             String   @id @default(uuid())
+  leadId         String
+  lead           Lead     @relation(fields: [leadId], references: [id])
+  type           CrmActivityType
+  authorStaffId  String?
+  authorStaff    ExhibitorStaff? @relation(fields: [authorStaffId], references: [id])
+  content        String?
+  nextFollowUpAt DateTime?
+  createdAt      DateTime @default(now())
+
+  @@map("crm_activities")
+}
+
+model FollowUpAutomation {
+  id          String   @id @default(uuid())
+  exhibitorId String
+  exhibitor   Exhibitor @relation(fields: [exhibitorId], references: [id])
+  trigger     String   // lead.captured | stage.changed
+  channel     String   // whatsapp | email
+  template    String
+  delayMinutes Int     @default(0)
+  isActive    Boolean  @default(true)
+
+  @@map("follow_up_automations")
+}
+
+// ---------------------------------------------------------------------------
+// Networking / Visitante
+// ---------------------------------------------------------------------------
+
+model Favorite {
+  id            String   @id @default(uuid())
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  entityType    String   // stand | exhibitor | product | session
+  entityId      String
+  createdAt     DateTime @default(now())
+
+  @@unique([userProfileId, entityType, entityId])
+  @@map("favorites")
+}
+
+model Connection {
+  id           String   @id @default(uuid())
+  requesterId  String
+  requester    UserProfile @relation("ConnectionRequester", fields: [requesterId], references: [id])
+  receiverId   String
+  receiver     UserProfile @relation("ConnectionReceiver", fields: [receiverId], references: [id])
+  status       String   @default("pending") // pending | accepted
+  createdAt    DateTime @default(now())
+
+  @@unique([requesterId, receiverId])
+  @@map("connections")
+}
+
+model Conversation {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  senderId       String
+  sender         UserProfile @relation(fields: [senderId], references: [id])
+  content        String
+  readAt         DateTime?
+  createdAt      DateTime @default(now())
+
+  @@map("messages")
+}
+
+model Survey {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  title     String
+  createdAt DateTime @default(now())
+
+  questions SurveyQuestion[]
+
+  @@map("surveys")
+}
+
+model SurveyQuestion {
+  id       String   @id @default(uuid())
+  surveyId String
+  survey   Survey   @relation(fields: [surveyId], references: [id])
+  text     String
+  type     String   @default("scale") // scale | text | multiple_choice
+  order    Int      @default(0)
+
+  responses SurveyResponse[]
+
+  @@map("survey_questions")
+}
+
+model SurveyResponse {
+  id            String   @id @default(uuid())
+  questionId    String
+  question      SurveyQuestion @relation(fields: [questionId], references: [id])
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  answer        String
+  createdAt     DateTime @default(now())
+
+  @@map("survey_responses")
+}
+
+model Review {
+  id            String   @id @default(uuid())
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  entityType    String   // stand | session | event
+  entityId      String
+  rating        Int
+  comment       String?
+  createdAt     DateTime @default(now())
+
+  @@map("reviews")
+}
+
+// ---------------------------------------------------------------------------
+// Gamificação
+// ---------------------------------------------------------------------------
+
+model PointRule {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  action    String   // stand.visited | session.attended | survey.answered | lead.captured
+  points    Int
+  dailyLimit Int?
+
+  @@map("point_rules")
+}
+
+model PointsLedger {
+  id            String   @id @default(uuid())
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  eventId       String
+  delta         Int
+  reason        String
+  referenceId   String?
+  createdAt     DateTime @default(now())
+
+  @@index([userProfileId, eventId])
+  @@map("points_ledger")
+}
+
+model Achievement {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  name      String
+  criteria  Json
+  iconUrl   String?
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid())
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  unlockedAt    DateTime @default(now())
+
+  @@unique([userProfileId, achievementId])
+  @@map("user_achievements")
+}
+
+model Reward {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  name      String
+  pointsCost Int
+  stock     Int?
+
+  redemptions RewardRedemption[]
+
+  @@map("rewards")
+}
+
+model RewardRedemption {
+  id            String   @id @default(uuid())
+  userProfileId String
+  userProfile   UserProfile @relation(fields: [userProfileId], references: [id])
+  rewardId      String
+  reward        Reward   @relation(fields: [rewardId], references: [id])
+  status        String   @default("pending") // pending | delivered | cancelled
+  createdAt     DateTime @default(now())
+
+  @@map("reward_redemptions")
+}
+
+// ---------------------------------------------------------------------------
+// Marketplace B2B
+// ---------------------------------------------------------------------------
+
+model MarketplaceListing {
+  id          String   @id @default(uuid())
+  exhibitorId String
+  exhibitor   Exhibitor @relation(fields: [exhibitorId], references: [id])
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+
+  deals MarketplaceDeal[]
+
+  @@map("marketplace_listings")
+}
+
+model MarketplaceDeal {
+  id             String   @id @default(uuid())
+  listingId      String
+  listing        MarketplaceListing @relation(fields: [listingId], references: [id])
+  buyerUserProfileId String?
+  leadId         String?
+  lead           Lead?    @relation(fields: [leadId], references: [id])
+  status         String   @default("negotiating") // negotiating | closed | lost
+  value          Decimal? @db.Decimal(12, 2)
+  createdAt      DateTime @default(now())
+  closedAt       DateTime?
+
+  @@map("marketplace_deals")
+}
+
+// ---------------------------------------------------------------------------
+// Analytics / Auditoria / Notificações
+// ---------------------------------------------------------------------------
+
+model AnalyticsEvent {
+  id            String   @id @default(uuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id])
+  userProfileId String?
+  type          String
+  payload       Json?
+  source        String   @default("app") // app | portal | dashboard
+  occurredAt    DateTime @default(now())
+
+  @@index([eventId, type, occurredAt])
+  @@map("analytics_events")
+}
+
+model AuditLog {
+  id                 String   @id @default(uuid())
+  actorUserProfileId String?
+  actor              UserProfile? @relation(fields: [actorUserProfileId], references: [id])
+  action             String
+  entityType         String
+  entityId           String
+  diff               Json?
+  ip                 String?
+  createdAt          DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model AudienceSegment {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  name      String
+  rules     Json
+
+  campaigns NotificationCampaign[]
+
+  @@map("audience_segments")
+}
+
+model NotificationCampaign {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id])
+  channels    String[] // push | whatsapp | email | sms
+  segmentId   String?
+  segment     AudienceSegment? @relation(fields: [segmentId], references: [id])
+  template    String
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  deliveredCount Int   @default(0)
+  openedCount    Int   @default(0)
+  createdAt   DateTime @default(now())
+
+  @@map("notification_campaigns")
+}
