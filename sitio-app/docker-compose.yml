@@ -12,6 +12,20 @@ services:
       - sitio-dados:/app/dados
     ports:
       - "3001:3001"
+    networks:
+      - traefik-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sitio.rule=Host(`sitio.fenixglobal.com.br`)"
+      - "traefik.http.routers.sitio.entrypoints=websecure"
+      - "traefik.http.routers.sitio.tls.certresolver=le"
+      - "traefik.http.services.sitio.loadbalancer.server.port=3001"
+      - "traefik.docker.network=n8n_default"
 
 volumes:
   sitio-dados:
+
+networks:
+  traefik-net:
+    external: true
+    name: n8n_default
