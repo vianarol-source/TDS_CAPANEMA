@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatarMoeda } from '../data.js';
+import { formatarMoeda, formatarTelefone, normalizarTelefone } from '../data.js';
 
 const FORM_VAZIO = { nome: '', telefone: '' };
 
@@ -15,14 +15,15 @@ export default function Clientes({ dados }) {
 
   const lista = clientes.filter((c) =>
     c.nome.toLowerCase().includes(busca.toLowerCase()) ||
-    c.telefone?.toLowerCase().includes(busca.toLowerCase())
+    formatarTelefone(c.telefone).includes(busca)
   );
 
   async function salvar(e) {
     e.preventDefault();
     if (!form.nome.trim()) { alert('Informe o nome do cliente.'); return; }
+    if (!normalizarTelefone(form.telefone)) { alert('Telefone é obrigatório.'); return; }
     try {
-      await adicionarCliente(form);
+      await adicionarCliente({ nome: form.nome.trim(), telefone: form.telefone });
       setForm(FORM_VAZIO);
       setMostrando(false);
     } catch (err) { alert(err.message); }
@@ -30,11 +31,12 @@ export default function Clientes({ dados }) {
 
   function abrirEditar(c) {
     setEditandoId(c.id);
-    setEditForm({ nome: c.nome, telefone: c.telefone || '' });
+    setEditForm({ nome: c.nome, telefone: formatarTelefone(c.telefone) });
   }
 
   async function salvarEdicao(id) {
     if (!editForm.nome.trim()) { alert('Informe o nome do cliente.'); return; }
+    if (!normalizarTelefone(editForm.telefone)) { alert('Telefone é obrigatório.'); return; }
     try {
       await atualizarCliente(id, editForm);
       setEditandoId(null);
@@ -42,16 +44,15 @@ export default function Clientes({ dados }) {
   }
 
   async function excluir(c) {
-    const confirmMsg = c.total_vendas > 0
-      ? `Excluir "${c.nome}"? As ${c.total_vendas} venda(s) ligadas a este cliente não serão apagadas, mas perderão o vínculo.`
+    const msg = c.total_vendas > 0
+      ? `Excluir "${c.nome}"? As ${c.total_vendas} venda(s) perderão o vínculo.`
       : `Excluir "${c.nome}"?`;
-    if (!confirm(confirmMsg)) return;
+    if (!confirm(msg)) return;
     try { await removerCliente(c.id); } catch (err) { alert(err.message); }
   }
 
   return (
     <div>
-      {/* ── Busca e novo ── */}
       <div className="secao">
         <h2 className="secao-titulo">Clientes</h2>
         <input
@@ -73,28 +74,19 @@ export default function Clientes({ dados }) {
           <form className="form" onSubmit={salvar} style={{ marginTop: '0.75rem' }}>
             <div className="campo">
               <label>Nome *</label>
-              <input
-                type="text" autoFocus
-                placeholder="Nome completo"
-                value={form.nome}
-                onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
-              />
+              <input type="text" autoFocus placeholder="Nome completo"
+                value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} />
             </div>
             <div className="campo">
-              <label>Telefone / WhatsApp</label>
-              <input
-                type="tel"
-                placeholder="(19) 99999-9999"
-                value={form.telefone}
-                onChange={(e) => setForm((f) => ({ ...f, telefone: e.target.value }))}
-              />
+              <label>Telefone / WhatsApp *</label>
+              <input type="tel" placeholder="(XX) XXXXX-XXXX"
+                value={form.telefone} onChange={(e) => setForm((f) => ({ ...f, telefone: e.target.value }))} />
             </div>
             <button type="submit" className="botao">Salvar cliente</button>
           </form>
         )}
       </div>
 
-      {/* ── Lista ── */}
       <div className="secao">
         {lista.length === 0 ? (
           <div className="vazio">
@@ -110,19 +102,13 @@ export default function Clientes({ dados }) {
                     <div className="form" style={{ marginTop: '0.5rem' }}>
                       <div className="campo">
                         <label>Nome *</label>
-                        <input
-                          type="text" autoFocus
-                          value={editForm.nome}
-                          onChange={(e) => setEditForm((f) => ({ ...f, nome: e.target.value }))}
-                        />
+                        <input type="text" autoFocus value={editForm.nome}
+                          onChange={(e) => setEditForm((f) => ({ ...f, nome: e.target.value }))} />
                       </div>
                       <div className="campo">
-                        <label>Telefone / WhatsApp</label>
-                        <input
-                          type="tel"
-                          value={editForm.telefone}
-                          onChange={(e) => setEditForm((f) => ({ ...f, telefone: e.target.value }))}
-                        />
+                        <label>Telefone / WhatsApp *</label>
+                        <input type="tel" value={editForm.telefone}
+                          onChange={(e) => setEditForm((f) => ({ ...f, telefone: e.target.value }))} />
                       </div>
                       <div className="edit-acoes">
                         <button className="botao" onClick={() => salvarEdicao(c.id)}>Salvar</button>
@@ -135,11 +121,11 @@ export default function Clientes({ dados }) {
                     <div className="item-topo">
                       <div>
                         <div className="item-titulo">{c.nome}</div>
-                        {c.telefone && (
-                          <div className="item-sub">
-                            <a href={`tel:${c.telefone}`} className="link-tel">📞 {c.telefone}</a>
-                          </div>
-                        )}
+                        <div className="item-sub">
+                          <a href={`tel:${c.telefone}`} className="link-tel">
+                            📞 {formatarTelefone(c.telefone)}
+                          </a>
+                        </div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         {c.total_vendas > 0 && (
@@ -150,15 +136,11 @@ export default function Clientes({ dados }) {
                         )}
                       </div>
                     </div>
-
                     {c.valor_em_aberto > 0 && (
                       <div style={{ marginTop: 4 }}>
-                        <span className="selo selo-laranja">
-                          A receber: {formatarMoeda(c.valor_em_aberto)}
-                        </span>
+                        <span className="selo selo-laranja">A receber: {formatarMoeda(c.valor_em_aberto)}</span>
                       </div>
                     )}
-
                     <div className="item-acoes">
                       <button onClick={() => abrirEditar(c)}>Editar</button>
                       <button onClick={() => excluir(c)}>Excluir</button>

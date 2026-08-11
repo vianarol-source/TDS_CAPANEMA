@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { PRODUTOS, formatarMoeda, formatarData, hojeISO, nomeProduto } from '../data.js';
+import { PRODUTOS, formatarMoeda, formatarData, hojeISO, nomeProduto, formatarTelefone } from '../data.js';
 import { historicoVenda } from '../api.js';
 
 const VENDA_VAZIA = {
@@ -37,7 +37,7 @@ const FILTROS = [
 ];
 
 export default function Vendas({ dados }) {
-  const { vendas, adicionarVenda, atualizarVenda, removerVenda, tiposEmbalagem, atualizarTipoEmbalagem, clientes = [] } = dados;
+  const { vendas, adicionarVenda, atualizarVenda, removerVenda, tiposEmbalagem, atualizarTipoEmbalagem, clientes = [], adicionarCliente } = dados;
 
   // Formulário nova venda
   const [form, setForm] = useState(VENDA_VAZIA);
@@ -57,8 +57,10 @@ export default function Vendas({ dados }) {
   const [historicoId, setHistoricoId] = useState(null);
   const [historicos, setHistoricos] = useState({});
 
-  // Autocomplete de cliente
+  // Autocomplete e criação inline de cliente
   const [sugestoes, setSugestoes] = useState([]);
+  const [criandoCliente, setCriandoCliente] = useState(false);
+  const [novoClienteTel, setNovoClienteTel] = useState('');
 
   // ── Nova venda ──────────────────────────────────────────────────────────────
 
@@ -97,6 +99,23 @@ export default function Vendas({ dados }) {
   function selecionarCliente(c) {
     setForm((f) => ({ ...f, cliente: c.nome, clienteId: c.id }));
     setSugestoes([]);
+    setCriandoCliente(false);
+  }
+
+  function abrirCriarCliente() {
+    setSugestoes([]);
+    setNovoClienteTel('');
+    setCriandoCliente(true);
+  }
+
+  async function salvarNovoCliente() {
+    const nome = form.cliente.trim();
+    if (!nome) { alert('Informe o nome do cliente.'); return; }
+    if (!novoClienteTel.trim()) { alert('Telefone é obrigatório.'); return; }
+    try {
+      const novo = await adicionarCliente({ nome, telefone: novoClienteTel });
+      selecionarCliente(novo);
+    } catch (err) { alert(err.message); }
   }
 
   function campoItem(tipoId, chave, valor) {
@@ -117,6 +136,7 @@ export default function Vendas({ dados }) {
 
   async function enviar(e) {
     e.preventDefault();
+    if (!form.clienteId) { alert('Selecione ou cadastre um cliente antes de salvar.'); return; }
     if (form.produto === 'ovos') {
       if (!temItensOvos) { alert('Informe a quantidade de pelo menos um tipo de cartela.'); return; }
       const itensEnvio = tiposEmbalagem
@@ -142,6 +162,7 @@ export default function Vendas({ dados }) {
         });
         setForm(VENDA_VAZIA);
         setItens(itensVazios(tiposEmbalagem));
+        setCriandoCliente(false);
       } catch (err) { alert(err.message); }
     } else {
       if (total <= 0) { alert('Informe a quantidade e o valor para calcular o total da venda.'); return; }
@@ -162,6 +183,7 @@ export default function Vendas({ dados }) {
           observacoes: form.observacoes.trim(),
         });
         setForm(VENDA_VAZIA);
+        setCriandoCliente(false);
       } catch (err) { alert(err.message); }
     }
   }
@@ -301,8 +323,10 @@ export default function Vendas({ dados }) {
         </p>
         <form className="form" onSubmit={enviar}>
           <div className="campo" style={{ position: 'relative' }}>
-            <label htmlFor="cliente">Cliente</label>
-            <input id="cliente" type="text" placeholder="Nome do cliente (opcional)"
+            <label htmlFor="cliente">
+              Cliente *{form.clienteId && <span className="badge badge-verde" style={{ marginLeft: 6 }}>✓ vinculado</span>}
+            </label>
+            <input id="cliente" type="text" placeholder="Digite o nome para buscar…"
               value={form.cliente}
               onChange={(e) => campo('cliente', e.target.value)}
               onBlur={() => setTimeout(() => setSugestoes([]), 150)}
@@ -313,12 +337,42 @@ export default function Vendas({ dados }) {
                 {sugestoes.map((c) => (
                   <li key={c.id} onMouseDown={() => selecionarCliente(c)}>
                     <span className="autocomplete-nome">{c.nome}</span>
-                    {c.telefone && <span className="autocomplete-tel">{c.telefone}</span>}
+                    <span className="autocomplete-tel">{formatarTelefone(c.telefone)}</span>
                   </li>
                 ))}
+                {form.cliente.trim().length >= 2 && (
+                  <li className="autocomplete-criar" onMouseDown={abrirCriarCliente}>
+                    ➕ Criar "{form.cliente.trim()}" como novo cliente
+                  </li>
+                )}
+              </ul>
+            )}
+            {sugestoes.length === 0 && form.cliente.trim().length >= 2 && !form.clienteId && (
+              <ul className="autocomplete-lista">
+                <li className="autocomplete-criar" onMouseDown={abrirCriarCliente}>
+                  ➕ Criar "{form.cliente.trim()}" como novo cliente
+                </li>
               </ul>
             )}
           </div>
+
+          {criandoCliente && (
+            <div className="criar-cliente-inline">
+              <div className="edit-venda-titulo">Novo cliente: {form.cliente.trim()}</div>
+              <div className="campo">
+                <label>Telefone / WhatsApp *</label>
+                <input type="tel" autoFocus placeholder="(XX) XXXXX-XXXX"
+                  value={novoClienteTel}
+                  onChange={(e) => setNovoClienteTel(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), salvarNovoCliente())}
+                />
+              </div>
+              <div className="edit-acoes">
+                <button type="button" className="botao" onClick={salvarNovoCliente}>Criar e selecionar</button>
+                <button type="button" className="botao botao-secundario" onClick={() => setCriandoCliente(false)}>Cancelar</button>
+              </div>
+            </div>
+          )}
           <div className="campo">
             <label htmlFor="produto">Produto</label>
             <select id="produto" value={form.produto} onChange={(e) => campo('produto', e.target.value)}>

@@ -109,9 +109,10 @@ db.exec(`
 // SQLite não tem "ADD COLUMN IF NOT EXISTS" — usamos try/catch vazio.
 const migracoes = [
   'ALTER TABLE vendas ADD COLUMN cliente_id INTEGER REFERENCES clientes(id)',
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_clientes_tel ON clientes(telefone) WHERE telefone != '' AND telefone IS NOT NULL",
 ];
 for (const sql of migracoes) {
-  try { db.exec(sql); } catch (_) { /* coluna já existe */ }
+  try { db.exec(sql); } catch (_) { /* já aplicado */ }
 }
 
 // ─── Dados iniciais ───────────────────────────────────────────────────────────

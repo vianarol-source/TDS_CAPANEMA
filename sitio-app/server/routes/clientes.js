@@ -3,6 +3,10 @@ import { db } from '../db.js';
 
 const router = Router();
 
+function normalizarFone(tel) {
+  return (tel || '').replace(/\D/g, '');
+}
+
 function comStats(id) {
   return db.prepare(`
     SELECT c.*,
@@ -34,29 +38,40 @@ router.get('/', (req, res) => {
 
 router.post('/', (req, res) => {
   const nome = req.body.nome?.trim();
-  const telefone = req.body.telefone?.trim() || '';
+  const telefone = normalizarFone(req.body.telefone);
+
   if (!nome) return res.status(400).json({ erro: 'Nome é obrigatório.' });
-  try {
-    const r = db.prepare('INSERT INTO clientes (nome, telefone) VALUES (?, ?)').run(nome, telefone);
-    res.status(201).json(comStats(r.lastInsertRowid));
-  } catch (e) {
-    if (e.message.includes('UNIQUE')) return res.status(400).json({ erro: 'Já existe um cliente com este nome.' });
-    throw e;
-  }
+  if (!telefone) return res.status(400).json({ erro: 'Telefone é obrigatório.' });
+
+  const dupNome = db.prepare("SELECT nome FROM clientes WHERE lower(trim(nome)) = lower(?)").get(nome);
+  if (dupNome) return res.status(400).json({ erro: `Já existe um cliente com este nome: "${dupNome.nome}".` });
+
+  const dupFone = db.prepare("SELECT nome FROM clientes WHERE telefone = ?").get(telefone);
+  if (dupFone) return res.status(400).json({ erro: `Este telefone já está cadastrado para: "${dupFone.nome}".` });
+
+  const r = db.prepare('INSERT INTO clientes (nome, telefone) VALUES (?, ?)').run(nome, telefone);
+  res.status(201).json(comStats(r.lastInsertRowid));
 });
 
 router.patch('/:id', (req, res) => {
   const c = db.prepare('SELECT * FROM clientes WHERE id = ?').get(req.params.id);
   if (!c) return res.status(404).json({ erro: 'Cliente não encontrado.' });
+
   const nome = req.body.nome?.trim() ?? c.nome;
-  const telefone = req.body.telefone !== undefined ? req.body.telefone.trim() : c.telefone;
-  try {
-    db.prepare('UPDATE clientes SET nome = ?, telefone = ? WHERE id = ?').run(nome, telefone, c.id);
-    res.json(comStats(c.id));
-  } catch (e) {
-    if (e.message.includes('UNIQUE')) return res.status(400).json({ erro: 'Já existe um cliente com este nome.' });
-    throw e;
-  }
+  const telefone = req.body.telefone !== undefined
+    ? normalizarFone(req.body.telefone)
+    : c.telefone;
+
+  if (!telefone) return res.status(400).json({ erro: 'Telefone é obrigatório.' });
+
+  const dupNome = db.prepare("SELECT id, nome FROM clientes WHERE lower(trim(nome)) = lower(?) AND id != ?").get(nome, c.id);
+  if (dupNome) return res.status(400).json({ erro: `Já existe um cliente com este nome: "${dupNome.nome}".` });
+
+  const dupFone = db.prepare("SELECT id, nome FROM clientes WHERE telefone = ? AND id != ?").get(telefone, c.id);
+  if (dupFone) return res.status(400).json({ erro: `Este telefone já está cadastrado para: "${dupFone.nome}".` });
+
+  db.prepare('UPDATE clientes SET nome = ?, telefone = ? WHERE id = ?').run(nome, telefone, c.id);
+  res.json(comStats(c.id));
 });
 
 router.delete('/:id', (req, res) => {

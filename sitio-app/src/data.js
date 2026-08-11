@@ -40,6 +40,17 @@ export function formatarData(iso) {
   return `${dia}/${mes}/${ano}`;
 }
 
+export function normalizarTelefone(tel) {
+  return (tel || '').replace(/\D/g, '');
+}
+
+export function formatarTelefone(tel) {
+  const d = normalizarTelefone(tel);
+  if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+  return tel || '';
+}
+
 export function nomeProduto(id) {
   const p = PRODUTOS.find((p) => p.id === id);
   return p ? `${p.emoji} ${p.nome}` : id;

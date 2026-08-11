@@ -493,3 +493,20 @@ body {
 /* ── Link telefone ── */
 .link-tel { color: var(--verde); text-decoration: none; }
 .link-tel:hover { text-decoration: underline; }
+
+/* ── Criar cliente inline ── */
+.autocomplete-criar {
+  color: var(--verde-escuro);
+  font-weight: 600;
+  font-style: italic;
+  background: #f0f7f0;
+}
+.autocomplete-criar:hover { background: #dcedc8; }
+
+.criar-cliente-inline {
+  background: #f0f7f0;
+  border: 1px solid var(--verde-claro);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-top: 0.25rem;
+}
