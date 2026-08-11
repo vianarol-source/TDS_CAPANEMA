@@ -5,6 +5,7 @@ export default function useDados(ativo) {
   const [vendas, setVendas] = useState([]);
   const [despesas, setDespesas] = useState([]);
   const [tiposEmbalagem, setTiposEmbalagem] = useState([]);
+  const [clientes, setClientes] = useState([]);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState(null);
 
@@ -12,14 +13,16 @@ export default function useDados(ativo) {
     setCarregando(true);
     setErro(null);
     try {
-      const [v, d, t] = await Promise.all([
+      const [v, d, t, c] = await Promise.all([
         api.listarVendas(),
         api.listarDespesas(),
         api.listarTiposEmbalagem(),
+        api.listarClientes(),
       ]);
       setVendas(v ?? []);
       setDespesas(d ?? []);
       setTiposEmbalagem(t ?? []);
+      setClientes(c ?? []);
     } catch (e) {
       setErro(e.message);
     } finally {
@@ -60,6 +63,23 @@ export default function useDados(ativo) {
     setDespesas((d) => d.filter((x) => x.id !== id));
   }
 
+  async function adicionarCliente(dados) {
+    const novo = await api.criarCliente(dados);
+    setClientes((c) => [...c, novo].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
+    return novo;
+  }
+
+  async function atualizarCliente(id, dados) {
+    const atualizado = await api.atualizarCliente(id, dados);
+    setClientes((c) => c.map((x) => (x.id === id ? { ...x, ...atualizado } : x)));
+    return atualizado;
+  }
+
+  async function removerCliente(id) {
+    await api.removerCliente(id);
+    setClientes((c) => c.filter((x) => x.id !== id));
+  }
+
   async function atualizarTipoEmbalagem(id, dados) {
     const atualizado = await api.atualizarTipoEmbalagem(id, dados);
     setTiposEmbalagem((t) => t.map((x) => (x.id === id ? atualizado : x)));
@@ -70,6 +90,7 @@ export default function useDados(ativo) {
     vendas,
     despesas,
     tiposEmbalagem,
+    clientes,
     carregando,
     erro,
     recarregar,
@@ -79,5 +100,8 @@ export default function useDados(ativo) {
     adicionarDespesa,
     removerDespesa,
     atualizarTipoEmbalagem,
+    adicionarCliente,
+    atualizarCliente,
+    removerCliente,
   };
 }

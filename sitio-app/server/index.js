@@ -6,6 +6,7 @@ import { listarUsuarios, criarSenha, login, requireAuth, alterarSenha, historico
 import vendasRouter from './routes/vendas.js';
 import despesasRouter from './routes/despesas.js';
 import tiposEmbalagemRouter from './routes/tipos_embalagem.js';
+import clientesRouter from './routes/clientes.js';
 import './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,7 @@ app.get('/api/usuarios/:id/historico-senha', requireAuth, historicoSenha);
 app.use('/api/vendas', requireAuth, vendasRouter);
 app.use('/api/despesas', requireAuth, despesasRouter);
 app.use('/api/tipos-embalagem', requireAuth, tiposEmbalagemRouter);
+app.use('/api/clientes', requireAuth, clientesRouter);
 
 // Frontend (SPA)
 const distDir = path.join(__dirname, '..', 'dist');

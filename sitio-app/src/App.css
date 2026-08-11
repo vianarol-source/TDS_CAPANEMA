@@ -445,3 +445,51 @@ body {
 .hist-v-seta { color: var(--texto-suave); }
 .hist-v-depois { color: var(--verde-escuro); font-weight: 600; }
 .hist-v-meta { color: var(--texto-suave); font-size: 0.78rem; margin-top: 0.1rem; }
+
+/* ── Nav com 6 abas ── */
+.app-nav { overflow-x: auto; }
+.app-nav-item { min-width: 56px; font-size: 0.65rem; }
+.app-nav-icone { font-size: 1.25rem; }
+
+/* ── Busca de clientes ── */
+.input-busca {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+.input-busca:focus { outline: 2px solid var(--verde-claro); border-color: var(--verde-claro); }
+
+/* ── Autocomplete cliente em Vendas ── */
+.autocomplete-lista {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid var(--borda);
+  border-radius: 0 0 6px 6px;
+  list-style: none;
+  z-index: 20;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+}
+.autocomplete-lista li {
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--borda);
+}
+.autocomplete-lista li:last-child { border-bottom: none; }
+.autocomplete-lista li:hover { background: #f0f7f0; }
+.autocomplete-nome { font-weight: 600; }
+.autocomplete-tel { font-size: 0.8rem; color: var(--texto-suave); }
+
+/* ── Link telefone ── */
+.link-tel { color: var(--verde); text-decoration: none; }
+.link-tel:hover { text-decoration: underline; }

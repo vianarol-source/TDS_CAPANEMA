@@ -4,6 +4,7 @@ import { historicoVenda } from '../api.js';
 
 const VENDA_VAZIA = {
   cliente: '',
+  clienteId: null,
   produto: 'ovos',
   descricaoProduto: '',
   quantidade: '1',
@@ -36,7 +37,7 @@ const FILTROS = [
 ];
 
 export default function Vendas({ dados }) {
-  const { vendas, adicionarVenda, atualizarVenda, removerVenda, tiposEmbalagem, atualizarTipoEmbalagem } = dados;
+  const { vendas, adicionarVenda, atualizarVenda, removerVenda, tiposEmbalagem, atualizarTipoEmbalagem, clientes = [] } = dados;
 
   // Formulário nova venda
   const [form, setForm] = useState(VENDA_VAZIA);
@@ -55,6 +56,9 @@ export default function Vendas({ dados }) {
   // Histórico por venda (lazy)
   const [historicoId, setHistoricoId] = useState(null);
   const [historicos, setHistoricos] = useState({});
+
+  // Autocomplete de cliente
+  const [sugestoes, setSugestoes] = useState([]);
 
   // ── Nova venda ──────────────────────────────────────────────────────────────
 
@@ -77,10 +81,22 @@ export default function Vendas({ dados }) {
   function campo(nome, valor) {
     setForm((f) => {
       const novo = { ...f, [nome]: valor };
+      if (nome === 'cliente') { novo.clienteId = null; }
       if (nome === 'produto' && valor !== 'ovos') setItens({});
       if (nome === 'produto' && valor === 'ovos') setItens(itensVazios(tiposEmbalagem));
       return novo;
     });
+    if (nome === 'cliente') {
+      const texto = valor.trim().toLowerCase();
+      setSugestoes(texto.length >= 1
+        ? clientes.filter((c) => c.nome.toLowerCase().includes(texto)).slice(0, 5)
+        : []);
+    }
+  }
+
+  function selecionarCliente(c) {
+    setForm((f) => ({ ...f, cliente: c.nome, clienteId: c.id }));
+    setSugestoes([]);
   }
 
   function campoItem(tipoId, chave, valor) {
@@ -114,6 +130,7 @@ export default function Vendas({ dados }) {
       try {
         await adicionarVenda({
           cliente: form.cliente.trim() || 'Não informado',
+          clienteId: form.clienteId,
           produto: 'ovos',
           data: form.data,
           formaPagamento: form.formaPagamento,
@@ -131,6 +148,7 @@ export default function Vendas({ dados }) {
       try {
         await adicionarVenda({
           cliente: form.cliente.trim() || 'Não informado',
+          clienteId: form.clienteId,
           produto: form.produto,
           descricaoProduto: form.produto === 'outro' ? form.descricaoProduto.trim() : '',
           quantidade,
@@ -282,10 +300,24 @@ export default function Vendas({ dados }) {
           Se o produto ainda não foi entregue, marque "pendente de entrega".
         </p>
         <form className="form" onSubmit={enviar}>
-          <div className="campo">
+          <div className="campo" style={{ position: 'relative' }}>
             <label htmlFor="cliente">Cliente</label>
             <input id="cliente" type="text" placeholder="Nome do cliente (opcional)"
-              value={form.cliente} onChange={(e) => campo('cliente', e.target.value)} />
+              value={form.cliente}
+              onChange={(e) => campo('cliente', e.target.value)}
+              onBlur={() => setTimeout(() => setSugestoes([]), 150)}
+              autoComplete="off"
+            />
+            {sugestoes.length > 0 && (
+              <ul className="autocomplete-lista">
+                {sugestoes.map((c) => (
+                  <li key={c.id} onMouseDown={() => selecionarCliente(c)}>
+                    <span className="autocomplete-nome">{c.nome}</span>
+                    {c.telefone && <span className="autocomplete-tel">{c.telefone}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="campo">
             <label htmlFor="produto">Produto</label>
