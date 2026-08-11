@@ -510,3 +510,35 @@ body {
   padding: 0.75rem;
   margin-top: 0.25rem;
 }
+
+/* ── DRE / Relatórios ── */
+.dre-bloco { margin-top: 0.5rem; }
+.dre-cabecalho {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.3rem 0;
+  margin-bottom: 0.25rem;
+  border-bottom: 2px solid currentColor;
+}
+.dre-receita { color: var(--verde-escuro); }
+.dre-despesa { color: var(--vermelho); }
+.dre-resultado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--bg);
+  border: 2px solid var(--borda);
+  border-radius: 8px;
+  font-size: 1rem;
+}
+
+.tabela { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.25rem; }
+.tabela th { text-align: left; font-size: 0.75rem; color: var(--texto-suave); padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--borda); }
+.tabela td { padding: 0.4rem 0.4rem; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+.tabela tfoot td { border-top: 1px solid var(--borda); border-bottom: none; padding-top: 0.5rem; }
+.tabela td:not(:first-child), .tabela th:not(:first-child) { text-align: right; }
+
+.badge-laranja { background: var(--laranja); }
