@@ -83,6 +83,15 @@ db.exec(`
     usuario_nome      TEXT NOT NULL,
     alterado_em       TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  -- Rastreio de alterações de senha
+  CREATE TABLE IF NOT EXISTS historico_senha (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id          INTEGER NOT NULL REFERENCES usuarios(id),
+    usuario_nome        TEXT NOT NULL,
+    alterado_por_nome   TEXT NOT NULL,
+    alterado_em         TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 // ─── Migrações idempotentes (ADD COLUMN em tabelas existentes) ────────────────

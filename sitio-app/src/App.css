@@ -307,6 +307,7 @@ body {
 }
 .login-card h1 { font-size: 1.4rem; color: var(--verde-escuro); margin-bottom: 0.5rem; }
 
+/* ── Login: lista de usuários ── */
 .lista-usuarios { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
 .botao-usuario {
   width: 100%;
@@ -320,3 +321,56 @@ body {
   transition: all 0.15s;
 }
 .botao-usuario:hover { border-color: var(--verde); color: var(--verde); background: #f1f8e9; }
+
+/* ── Página Usuários ── */
+.usuario-card { padding: 0; overflow: hidden; }
+.usuario-linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  user-select: none;
+}
+.usuario-linha:hover { background: #f9f9f7; }
+.usuario-linha > div { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.usuario-seta { color: var(--texto-suave); font-size: 0.75rem; }
+
+.usuario-detalhe { padding: 0 1rem 1rem; border-top: 1px solid var(--borda); }
+
+.form-senha { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.8rem; }
+.form-senha label { font-size: 0.85rem; font-weight: 600; color: var(--texto-suave); }
+
+.aviso-ok {
+  background: #e8f5e9;
+  border: 1px solid #a5d6a7;
+  color: #2e7d32;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.historico-senha { margin-top: 1rem; }
+.historico-senha strong { font-size: 0.85rem; display: block; margin-bottom: 0.4rem; }
+
+.lista-historico {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+}
+.lista-historico li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  padding: 0.3rem 0.5rem;
+  background: #f5f5f0;
+  border-radius: 4px;
+}
+.hist-data { color: var(--texto-suave); }
+.hist-quem { font-weight: 600; }
+
+.badge { font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 10px; font-weight: 600; }
+.badge-verde { background: #e8f5e9; color: #2e7d32; }
+.badge-laranja { background: #fff3e0; color: #e65100; }

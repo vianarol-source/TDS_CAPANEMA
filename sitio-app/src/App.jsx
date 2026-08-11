@@ -4,6 +4,7 @@ import Resumo from './pages/Resumo.jsx';
 import Vendas from './pages/Vendas.jsx';
 import Despesas from './pages/Despesas.jsx';
 import Relatorios from './pages/Relatorios.jsx';
+import Usuarios from './pages/Usuarios.jsx';
 import useDados from './useDados.js';
 import * as api from './api.js';
 
@@ -12,6 +13,7 @@ const ABAS = [
   { id: 'vendas', titulo: 'Vendas', icone: '🧺' },
   { id: 'despesas', titulo: 'Despesas', icone: '💸' },
   { id: 'relatorios', titulo: 'Relatórios', icone: '📊' },
+  { id: 'usuarios', titulo: 'Usuários', icone: '👥' },
 ];
 
 export default function App() {
@@ -53,6 +55,7 @@ export default function App() {
             {aba === 'vendas' && <Vendas dados={dados} />}
             {aba === 'despesas' && <Despesas dados={dados} />}
             {aba === 'relatorios' && <Relatorios dados={dados} />}
+            {aba === 'usuarios' && <Usuarios />}
           </>
         )}
       </main>

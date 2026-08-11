@@ -10,6 +10,32 @@ export function listarUsuarios(req, res) {
   res.json(lista.map((u) => ({ id: u.id, nome: u.nome, senhaDefinida: !!u.senha_definida })));
 }
 
+export async function alterarSenha(req, res) {
+  const { senha } = req.body;
+  if (!senha || senha.length < 4) {
+    return res.status(400).json({ erro: 'Senha precisa ter pelo menos 4 caracteres.' });
+  }
+  const usuario = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(req.params.id);
+  if (!usuario) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+
+  const hash = await bcrypt.hash(senha, 10);
+  db.transaction(() => {
+    db.prepare('UPDATE usuarios SET senha_hash = ?, senha_definida = 1 WHERE id = ?').run(hash, usuario.id);
+    db.prepare(
+      'INSERT INTO historico_senha (usuario_id, usuario_nome, alterado_por_nome) VALUES (?, ?, ?)'
+    ).run(usuario.id, usuario.nome, req.usuario.nome);
+  })();
+
+  res.json({ ok: true });
+}
+
+export function historicoSenha(req, res) {
+  const historico = db
+    .prepare('SELECT * FROM historico_senha WHERE usuario_id = ? ORDER BY alterado_em DESC')
+    .all(req.params.id);
+  res.json(historico);
+}
+
 export async function criarSenha(req, res) {
   const { usuarioId, senha } = req.body;
   if (!usuarioId || !senha || senha.length < 4) {

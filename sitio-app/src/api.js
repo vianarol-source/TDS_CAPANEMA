@@ -64,6 +64,12 @@ export const listarDespesas = () => chamada('/despesas');
 export const criarDespesa = (dados) => chamada('/despesas', { method: 'POST', body: JSON.stringify(dados) });
 export const removerDespesa = (id) => chamada(`/despesas/${id}`, { method: 'DELETE' });
 
+// Usuários / senhas
+export const alterarSenha = (usuarioId, senha) =>
+  chamada(`/usuarios/${usuarioId}/senha`, { method: 'PATCH', body: JSON.stringify({ senha }) });
+export const historicoSenha = (usuarioId) =>
+  chamada(`/usuarios/${usuarioId}/historico-senha`);
+
 // Tipos de embalagem (cartelas de ovos)
 export const listarTiposEmbalagem = () => chamada('/tipos-embalagem');
 export const atualizarTipoEmbalagem = (id, dados) =>

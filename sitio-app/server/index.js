@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listarUsuarios, criarSenha, login, requireAuth } from './auth.js';
+import { listarUsuarios, criarSenha, login, requireAuth, alterarSenha, historicoSenha } from './auth.js';
 import vendasRouter from './routes/vendas.js';
 import despesasRouter from './routes/despesas.js';
 import tiposEmbalagemRouter from './routes/tipos_embalagem.js';
@@ -18,6 +18,8 @@ app.post('/api/auth/criar-senha', criarSenha);
 app.post('/api/auth/login', login);
 
 // Rotas protegidas
+app.patch('/api/usuarios/:id/senha', requireAuth, alterarSenha);
+app.get('/api/usuarios/:id/historico-senha', requireAuth, historicoSenha);
 app.use('/api/vendas', requireAuth, vendasRouter);
 app.use('/api/despesas', requireAuth, despesasRouter);
 app.use('/api/tipos-embalagem', requireAuth, tiposEmbalagemRouter);
