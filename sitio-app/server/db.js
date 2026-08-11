@@ -84,6 +84,17 @@ db.exec(`
     alterado_em       TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- Bloco 2: rastreio de cada alteração feita em uma venda
+  CREATE TABLE IF NOT EXISTS historico_entrega (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    venda_id      INTEGER NOT NULL REFERENCES vendas(id) ON DELETE CASCADE,
+    campo         TEXT NOT NULL,
+    valor_anterior TEXT,
+    valor_novo    TEXT,
+    usuario_nome  TEXT NOT NULL,
+    alterado_em   TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   -- Rastreio de alterações de senha
   CREATE TABLE IF NOT EXISTS historico_senha (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,

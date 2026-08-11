@@ -374,3 +374,74 @@ body {
 .badge { font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 10px; font-weight: 600; }
 .badge-verde { background: #e8f5e9; color: #2e7d32; }
 .badge-laranja { background: #fff3e0; color: #e65100; }
+
+/* ── Edição inline de venda ── */
+.edit-venda {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--verde-claro);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.edit-venda-titulo {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--verde-escuro);
+  margin-bottom: 0.25rem;
+}
+.edit-acoes { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+.botao.botao-secundario {
+  background: white;
+  color: var(--verde);
+  border: 1.5px solid var(--verde);
+}
+.item-acoes button.ativo {
+  background: var(--verde-escuro);
+  color: white;
+}
+
+/* ── Histórico de venda ── */
+.historico-venda {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 2px dashed var(--borda);
+}
+.historico-venda-titulo {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+  margin-bottom: 0.5rem;
+}
+.lista-hist-venda {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.lista-hist-venda li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  background: #f5f5f0;
+  border-radius: 6px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.82rem;
+}
+.hist-v-campo {
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--texto-suave);
+}
+.hist-v-mudanca {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.hist-v-antes { color: var(--vermelho); text-decoration: line-through; }
+.hist-v-seta { color: var(--texto-suave); }
+.hist-v-depois { color: var(--verde-escuro); font-weight: 600; }
+.hist-v-meta { color: var(--texto-suave); font-size: 0.78rem; margin-top: 0.1rem; }

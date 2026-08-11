@@ -63,7 +63,6 @@ router.post('/', (req, res) => {
     return res.status(400).json({ erro: 'Informe o produto ou pelo menos um item de cartela.' });
   }
 
-  // Valida e prepara itens
   let itensProcessados = [];
   let valorTotal = Number(v.valorTotal) || 0;
 
@@ -141,20 +140,103 @@ router.post('/', (req, res) => {
   res.status(201).json(paraVendaPublica(nova, itensDeVenda(nova.id)));
 });
 
+// Campos editáveis e seus rótulos para o histórico
+const CAMPOS_EDITAVEIS = {
+  cliente:         { col: 'cliente',         label: 'Cliente' },
+  data:            { col: 'data',             label: 'Data' },
+  dataVencimento:  { col: 'data_vencimento',  label: 'Vencimento' },
+  statusPagamento: { col: 'status_pagamento', label: 'Pagamento' },
+  statusEntrega:   { col: 'status_entrega',   label: 'Entrega' },
+  observacoes:     { col: 'observacoes',      label: 'Observações' },
+  quantidade:      { col: 'quantidade',       label: 'Quantidade' },
+  valorUnitario:   { col: 'valor_unitario',   label: 'Valor unitário' },
+  valorTotal:      { col: 'valor_total',      label: 'Total' },
+};
+
 router.patch('/:id', (req, res) => {
   const existente = db.prepare('SELECT * FROM vendas WHERE id = ?').get(req.params.id);
   if (!existente) return res.status(404).json({ erro: 'Venda não encontrada.' });
 
-  db.prepare(
-    'UPDATE vendas SET status_pagamento = ?, status_entrega = ? WHERE id = ?'
-  ).run(
-    req.body.statusPagamento ?? existente.status_pagamento,
-    req.body.statusEntrega ?? existente.status_entrega,
-    existente.id
-  );
+  const b = req.body;
+  const alteracoes = [];
+  const colsNovos = [];
+  const valsNovos = [];
+
+  for (const [jsKey, { col, label }] of Object.entries(CAMPOS_EDITAVEIS)) {
+    if (b[jsKey] === undefined) continue;
+    const anterior = String(existente[col] ?? '');
+    const novo = String(b[jsKey] ?? '');
+    if (anterior !== novo) {
+      alteracoes.push({ campo: label, valor_anterior: anterior, valor_novo: novo });
+      colsNovos.push(col);
+      valsNovos.push(b[jsKey]);
+    }
+  }
+
+  db.transaction(() => {
+    if (colsNovos.length > 0) {
+      const sets = colsNovos.map((c) => `${c} = ?`).join(', ');
+      db.prepare(`UPDATE vendas SET ${sets} WHERE id = ?`).run(...valsNovos, existente.id);
+    }
+
+    // Atualiza itens de cartela para vendas de ovos
+    if (Array.isArray(b.itens) && existente.produto === 'ovos') {
+      const itensAntigos = itensDeVenda(existente.id);
+      const resumoAntigo = itensAntigos.map((i) => `${i.tipo_nome} ×${i.quantidade}`).join(', ') || '—';
+
+      db.prepare('DELETE FROM itens_entrega WHERE venda_id = ?').run(existente.id);
+
+      const ins = db.prepare(
+        `INSERT INTO itens_entrega
+           (venda_id, tipo_embalagem_id, quantidade, valor_tabela, desconto_valor, valor_unitario_final, motivo_desconto)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      );
+
+      let novoTotal = 0;
+      let novaQtd = 0;
+      const resumoNovoParts = [];
+
+      for (const item of b.itens.filter((i) => Number(i.quantidade) > 0)) {
+        const tipo = db.prepare('SELECT * FROM tipos_embalagem WHERE id = ?').get(item.tipoEmbalagemId);
+        if (!tipo) continue;
+        const qtd = Number(item.quantidade);
+        const desconto = Number(item.descontoValor) || 0;
+        const finalUnit = tipo.valor_padrao - desconto;
+        ins.run(existente.id, tipo.id, qtd, tipo.valor_padrao, desconto, finalUnit, item.motivoDesconto || '');
+        novoTotal += finalUnit * qtd;
+        novaQtd += qtd;
+        resumoNovoParts.push(`${tipo.nome} ×${qtd}`);
+      }
+
+      const resumoNovo = resumoNovoParts.join(', ') || '—';
+      db.prepare('UPDATE vendas SET valor_total = ?, quantidade = ? WHERE id = ?')
+        .run(novoTotal, novaQtd, existente.id);
+
+      if (resumoAntigo !== resumoNovo) {
+        alteracoes.push({ campo: 'Cartelas', valor_anterior: resumoAntigo, valor_novo: resumoNovo });
+      }
+    }
+
+    if (alteracoes.length > 0) {
+      const insHist = db.prepare(
+        `INSERT INTO historico_entrega (venda_id, campo, valor_anterior, valor_novo, usuario_nome)
+         VALUES (?, ?, ?, ?, ?)`
+      );
+      for (const alt of alteracoes) {
+        insHist.run(existente.id, alt.campo, alt.valor_anterior, alt.valor_novo, req.usuario.nome);
+      }
+    }
+  })();
 
   const atualizada = db.prepare('SELECT * FROM vendas WHERE id = ?').get(existente.id);
   res.json(paraVendaPublica(atualizada, itensDeVenda(atualizada.id)));
+});
+
+router.get('/:id/historico', (req, res) => {
+  const historico = db
+    .prepare('SELECT * FROM historico_entrega WHERE venda_id = ? ORDER BY alterado_em DESC')
+    .all(req.params.id);
+  res.json(historico);
 });
 
 router.delete('/:id', (req, res) => {

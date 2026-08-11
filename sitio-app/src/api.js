@@ -58,6 +58,7 @@ export const listarVendas = () => chamada('/vendas');
 export const criarVenda = (dados) => chamada('/vendas', { method: 'POST', body: JSON.stringify(dados) });
 export const atualizarVenda = (id, dados) => chamada(`/vendas/${id}`, { method: 'PATCH', body: JSON.stringify(dados) });
 export const removerVenda = (id) => chamada(`/vendas/${id}`, { method: 'DELETE' });
+export const historicoVenda = (id) => chamada(`/vendas/${id}/historico`);
 
 // Despesas
 export const listarDespesas = () => chamada('/despesas');
