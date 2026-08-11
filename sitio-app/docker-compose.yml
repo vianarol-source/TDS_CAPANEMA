@@ -1,0 +1,17 @@
+services:
+  sitio-app:
+    build: .
+    container_name: sitio-possatto
+    restart: unless-stopped
+    env_file:
+      - server/.env
+    environment:
+      - PORT=3001
+      - DB_PATH=/app/dados/sitio.db
+    volumes:
+      - sitio-dados:/app/dados
+    ports:
+      - "3001:3001"
+
+volumes:
+  sitio-dados:

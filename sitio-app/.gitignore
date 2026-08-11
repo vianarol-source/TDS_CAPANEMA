@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-ssr
+*.local
+*.log
+server/.env
+server/dados/
+.DS_Store
