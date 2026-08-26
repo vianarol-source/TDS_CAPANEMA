@@ -208,12 +208,14 @@ export default function Vendas({ dados }) {
     setEditForm({
       cliente: v.cliente,
       data: v.data,
+      formaPagamento: v.formaPagamento || 'avista',
       dataVencimento: v.dataVencimento || '',
       statusPagamento: v.statusPagamento,
       statusEntrega: v.statusEntrega,
       observacoes: v.observacoes || '',
       quantidade: String(v.quantidade),
       valorUnitario: String(v.valorUnitario),
+      descricaoProduto: v.descricaoProduto || '',
     });
     if (v.produto === 'ovos') {
       const ei = {};
@@ -231,6 +233,11 @@ export default function Vendas({ dados }) {
 
   async function salvarEdicao(v) {
     const payload = { ...editForm };
+    // Sincroniza statusPagamento com formaPagamento se mudou
+    if (editForm.formaPagamento === 'avista') {
+      payload.statusPagamento = 'pago';
+      payload.dataVencimento = '';
+    }
     if (v.produto === 'ovos') {
       payload.itens = tiposEmbalagem
         .filter((t) => Number(editItens[t.id]?.quantidade) > 0)
@@ -570,17 +577,10 @@ export default function Vendas({ dados }) {
                           onChange={(e) => setEditForm((f) => ({ ...f, cliente: e.target.value }))} />
                       </div>
 
-                      <div className="campo-linha">
-                        <div className="campo">
-                          <label>Data da venda</label>
-                          <input type="date" value={editForm.data}
-                            onChange={(e) => setEditForm((f) => ({ ...f, data: e.target.value }))} />
-                        </div>
-                        <div className="campo">
-                          <label>Vencimento</label>
-                          <input type="date" value={editForm.dataVencimento}
-                            onChange={(e) => setEditForm((f) => ({ ...f, dataVencimento: e.target.value }))} />
-                        </div>
+                      <div className="campo">
+                        <label>Data da venda</label>
+                        <input type="date" value={editForm.data}
+                          onChange={(e) => setEditForm((f) => ({ ...f, data: e.target.value }))} />
                       </div>
 
                       {v.produto !== 'ovos' && (
@@ -595,6 +595,38 @@ export default function Vendas({ dados }) {
                             <input type="number" min="0" step="0.01" value={editForm.valorUnitario}
                               onChange={(e) => setEditForm((f) => ({ ...f, valorUnitario: e.target.value }))} />
                           </div>
+                        </div>
+                      )}
+
+                      {v.produto === 'outro' && (
+                        <div className="campo">
+                          <label>Descrição do produto</label>
+                          <input type="text" value={editForm.descricaoProduto}
+                            onChange={(e) => setEditForm((f) => ({ ...f, descricaoProduto: e.target.value }))} />
+                        </div>
+                      )}
+
+                      <div className="campo">
+                        <label>Forma de pagamento</label>
+                        <div className="opcoes">
+                          <button type="button"
+                            className={`opcao-botao ${editForm.formaPagamento === 'avista' ? 'selecionada' : ''}`}
+                            onClick={() => setEditForm((f) => ({ ...f, formaPagamento: 'avista', statusPagamento: 'pago', dataVencimento: '' }))}>
+                            À vista
+                          </button>
+                          <button type="button"
+                            className={`opcao-botao ${editForm.formaPagamento === 'prazo' ? 'selecionada' : ''}`}
+                            onClick={() => setEditForm((f) => ({ ...f, formaPagamento: 'prazo', statusPagamento: 'pendente' }))}>
+                            A prazo
+                          </button>
+                        </div>
+                      </div>
+
+                      {editForm.formaPagamento === 'prazo' && (
+                        <div className="campo">
+                          <label>Data prevista para pagamento</label>
+                          <input type="date" value={editForm.dataVencimento}
+                            onChange={(e) => setEditForm((f) => ({ ...f, dataVencimento: e.target.value }))} />
                         </div>
                       )}
 
@@ -627,17 +659,19 @@ export default function Vendas({ dados }) {
                         </div>
                       )}
 
-                      <div className="campo">
-                        <label>Status pagamento</label>
-                        <div className="opcoes">
-                          <button type="button"
-                            className={`opcao-botao ${editForm.statusPagamento === 'pago' ? 'selecionada' : ''}`}
-                            onClick={() => setEditForm((f) => ({ ...f, statusPagamento: 'pago' }))}>Pago</button>
-                          <button type="button"
-                            className={`opcao-botao ${editForm.statusPagamento === 'pendente' ? 'selecionada' : ''}`}
-                            onClick={() => setEditForm((f) => ({ ...f, statusPagamento: 'pendente' }))}>Pendente</button>
+                      {editForm.formaPagamento === 'prazo' && (
+                        <div className="campo">
+                          <label>Status pagamento</label>
+                          <div className="opcoes">
+                            <button type="button"
+                              className={`opcao-botao ${editForm.statusPagamento === 'pago' ? 'selecionada' : ''}`}
+                              onClick={() => setEditForm((f) => ({ ...f, statusPagamento: 'pago' }))}>Pago</button>
+                            <button type="button"
+                              className={`opcao-botao ${editForm.statusPagamento === 'pendente' ? 'selecionada' : ''}`}
+                              onClick={() => setEditForm((f) => ({ ...f, statusPagamento: 'pendente' }))}>Pendente</button>
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       <div className="campo">
                         <label>Status entrega</label>

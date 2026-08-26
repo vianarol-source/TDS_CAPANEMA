@@ -142,15 +142,17 @@ router.post('/', (req, res) => {
 
 // Campos editáveis e seus rótulos para o histórico
 const CAMPOS_EDITAVEIS = {
-  cliente:         { col: 'cliente',         label: 'Cliente' },
-  data:            { col: 'data',             label: 'Data' },
-  dataVencimento:  { col: 'data_vencimento',  label: 'Vencimento' },
-  statusPagamento: { col: 'status_pagamento', label: 'Pagamento' },
-  statusEntrega:   { col: 'status_entrega',   label: 'Entrega' },
-  observacoes:     { col: 'observacoes',      label: 'Observações' },
-  quantidade:      { col: 'quantidade',       label: 'Quantidade' },
-  valorUnitario:   { col: 'valor_unitario',   label: 'Valor unitário' },
-  valorTotal:      { col: 'valor_total',      label: 'Total' },
+  cliente:          { col: 'cliente',          label: 'Cliente' },
+  data:             { col: 'data',             label: 'Data' },
+  formaPagamento:   { col: 'forma_pagamento',  label: 'Forma de pagamento' },
+  dataVencimento:   { col: 'data_vencimento',  label: 'Vencimento' },
+  statusPagamento:  { col: 'status_pagamento', label: 'Pagamento' },
+  statusEntrega:    { col: 'status_entrega',   label: 'Entrega' },
+  observacoes:      { col: 'observacoes',      label: 'Observações' },
+  descricaoProduto: { col: 'descricao_produto',label: 'Descrição' },
+  quantidade:       { col: 'quantidade',       label: 'Quantidade' },
+  valorUnitario:    { col: 'valor_unitario',   label: 'Valor unitário' },
+  valorTotal:       { col: 'valor_total',      label: 'Total' },
 };
 
 router.patch('/:id', (req, res) => {
